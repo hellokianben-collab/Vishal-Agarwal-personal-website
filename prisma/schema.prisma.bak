@@ -1,0 +1,131 @@
+// Vishal Agarwal — Personal / Mentorship site data model
+// Database: PostgreSQL (Railway). Synced with `prisma db push`.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── Admin (single user, but table allows more) ──────────────
+model Admin {
+  id           Int      @id @default(autoincrement())
+  username     String   @unique
+  passwordHash String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+// ── Achievements / Work records (the "posts") ───────────────
+model Achievement {
+  id        String   @id @default(cuid())
+  title     String
+  body      String?  @db.Text
+  mediaUrl  String?
+  mediaType String? // "image" | "video"
+  category  String? // e.g. "Award", "Milestone", "Press"
+  date      DateTime @default(now()) // when it happened
+  visible   Boolean  @default(true) // controlled by the top-right toggle
+  pinned    Boolean  @default(false)
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ── Goals + task tracking ───────────────────────────────────
+model Goal {
+  id        String     @id @default(cuid())
+  title     String
+  body      String?    @db.Text
+  targetAt  DateTime? // optional deadline
+  visible   Boolean    @default(true)
+  order     Int        @default(0)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  tasks     GoalTask[]
+}
+
+model GoalTask {
+  id     String  @id @default(cuid())
+  goalId String
+  goal   Goal    @relation(fields: [goalId], references: [id], onDelete: Cascade)
+  title  String
+  done   Boolean @default(false)
+  order  Int     @default(0)
+}
+
+// ── Mentorship / Consultancy packages (admin-editable) ──────
+model Package {
+  id           String    @id @default(cuid())
+  name         String
+  category     String // "mentorship" | "consultancy"
+  description  String?   @db.Text
+  features     String?   @db.Text // newline-separated bullet list
+  price        Int // in smallest sensible unit of `currency` (whole BDT)
+  currency     String    @default("BDT")
+  durationMins Int       @default(60)
+  popular      Boolean   @default(false)
+  visible      Boolean   @default(true)
+  order        Int       @default(0)
+  createdAt    DateTime  @default(now())
+  bookings     Booking[]
+}
+
+// ── Availability slots for the calendar booking ─────────────
+model AvailabilitySlot {
+  id        String   @id @default(cuid())
+  startsAt  DateTime
+  endsAt    DateTime
+  isBooked  Boolean  @default(false)
+  createdAt DateTime @default(now())
+  booking   Booking?
+}
+
+// ── Bookings (a client reserves a slot + pays) ──────────────
+model Booking {
+  id            String            @id @default(cuid())
+  packageId     String?
+  package       Package?          @relation(fields: [packageId], references: [id], onDelete: SetNull)
+  slotId        String?           @unique
+  slot          AvailabilitySlot? @relation(fields: [slotId], references: [id], onDelete: SetNull)
+
+  name     String
+  email    String
+  phone    String
+  message  String? @db.Text
+
+  amount   Int
+  currency String @default("BDT")
+
+  // payment
+  paymentMethod String  @default("bkash_manual") // "bkash_manual" | "bkash_pgw"
+  trxId         String? // customer-supplied (manual) or Bkash trxID (pgw)
+  senderNumber  String? // bkash number money was sent from (manual)
+  bkashPaymentId String? // PGW paymentID
+  paidAt        DateTime?
+
+  // "pending" | "confirmed" | "rejected" | "completed"
+  status    String   @default("pending")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// ── Videos shown in the bottom video section ────────────────
+model Video {
+  id        String   @id @default(cuid())
+  title     String
+  url       String // full YouTube url or video file url
+  thumbnail String?
+  visible   Boolean  @default(true)
+  order     Int      @default(0)
+  createdAt DateTime @default(now())
+}
+
+// ── Key/value site settings (social links, bkash #, hero text…) ──
+model Setting {
+  key   String @id
+  value String @db.Text
+}
